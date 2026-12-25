@@ -3,10 +3,14 @@ import { siteConfig } from "@/data/site";
 
 type ContactPayload = {
   name?: string;
+  company?: string;
+  location?: string;
   email?: string;
   phone?: string;
   product?: string;
   message?: string;
+  sourceUrl?: string;
+  referrer?: string;
 };
 
 function isValidEmail(email: string) {
@@ -34,10 +38,14 @@ export async function POST(request: Request) {
   }
 
   const name = fieldValue(payload.name);
+  const company = fieldValue(payload.company);
+  const location = fieldValue(payload.location);
   const email = fieldValue(payload.email);
   const phone = fieldValue(payload.phone);
   const product = fieldValue(payload.product);
   const message = fieldValue(payload.message);
+  const sourceUrl = fieldValue(payload.sourceUrl);
+  const referrer = fieldValue(payload.referrer);
 
   if (!name || !email || !phone || !message) {
     return NextResponse.json(
@@ -53,11 +61,15 @@ export async function POST(request: Request) {
     );
   }
 
+  if ([name, company, location, email, phone, product, message, sourceUrl, referrer].some((value) => value.length > 2000)) {
+    return NextResponse.json({ error: "One or more fields are too long." }, { status: 400 });
+  }
+
   const apiKey = process.env.RESEND_API_KEY;
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const toEmail = process.env.CONTACT_TO_EMAIL ?? siteConfig.email.trim();
+  const toEmail = process.env.CONTACT_TO_EMAIL?.trim() || siteConfig.email.trim();
 
-  if (!apiKey || !fromEmail) {
+  if (!apiKey || !fromEmail?.trim() || !toEmail) {
     return NextResponse.json(
       { error: "Email service is not configured." },
       { status: 500 }
@@ -66,18 +78,26 @@ export async function POST(request: Request) {
 
   const subject = `New enquiry from ${name}${product ? ` - ${product}` : ""}`;
   const safeName = escapeHtml(name);
+  const safeCompany = escapeHtml(company || "Not provided");
+  const safeLocation = escapeHtml(location || "Not provided");
   const safeEmail = escapeHtml(email);
   const safePhone = escapeHtml(phone);
   const safeProduct = escapeHtml(product || "Not specified");
   const safeMessage = escapeHtml(message);
+  const safeSourceUrl = escapeHtml(sourceUrl || "Not provided");
+  const safeReferrer = escapeHtml(referrer || "Direct visit / not provided");
 
   const text = [
     `New enquiry from ${siteConfig.name}`,
     "",
     `Name: ${name}`,
+    `Company: ${company || "Not provided"}`,
+    `Location: ${location || "Not provided"}`,
     `Email: ${email}`,
     `Phone: ${phone}`,
     `Product: ${product || "Not specified"}`,
+    `Page: ${sourceUrl || "Not provided"}`,
+    `Referrer: ${referrer || "Direct visit / not provided"}`,
     "",
     "Message:",
     message,
@@ -111,6 +131,14 @@ export async function POST(request: Request) {
                       <td style="border-radius:0 12px 12px 0;background:#f7fafc;padding:14px 16px;font-size:15px;font-weight:700;color:#0f172a">${safeName}</td>
                     </tr>
                     <tr>
+                      <td style="width:34%;border-radius:12px 0 0 12px;background:#f7fafc;padding:14px 16px;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#64748b">Company</td>
+                      <td style="border-radius:0 12px 12px 0;background:#f7fafc;padding:14px 16px;font-size:15px;font-weight:700;color:#0f172a">${safeCompany}</td>
+                    </tr>
+                    <tr>
+                      <td style="width:34%;border-radius:12px 0 0 12px;background:#f7fafc;padding:14px 16px;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#64748b">Location</td>
+                      <td style="border-radius:0 12px 12px 0;background:#f7fafc;padding:14px 16px;font-size:15px;font-weight:700;color:#0f172a">${safeLocation}</td>
+                    </tr>
+                    <tr>
                       <td style="width:34%;border-radius:12px 0 0 12px;background:#f7fafc;padding:14px 16px;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#64748b">Email</td>
                       <td style="border-radius:0 12px 12px 0;background:#f7fafc;padding:14px 16px;font-size:15px;color:#0f172a">
                         <a href="mailto:${safeEmail}" style="color:#0f6fae;text-decoration:none;font-weight:700">${safeEmail}</a>
@@ -125,6 +153,14 @@ export async function POST(request: Request) {
                     <tr>
                       <td style="width:34%;border-radius:12px 0 0 12px;background:#f7fafc;padding:14px 16px;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#64748b">Product</td>
                       <td style="border-radius:0 12px 12px 0;background:#f7fafc;padding:14px 16px;font-size:15px;font-weight:700;color:#0f172a">${safeProduct}</td>
+                    </tr>
+                    <tr>
+                      <td style="width:34%;border-radius:12px 0 0 12px;background:#f7fafc;padding:14px 16px;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#64748b">Page</td>
+                      <td style="border-radius:0 12px 12px 0;background:#f7fafc;padding:14px 16px;font-size:13px;color:#0f172a;word-break:break-word">${safeSourceUrl}</td>
+                    </tr>
+                    <tr>
+                      <td style="width:34%;border-radius:12px 0 0 12px;background:#f7fafc;padding:14px 16px;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#64748b">Referrer</td>
+                      <td style="border-radius:0 12px 12px 0;background:#f7fafc;padding:14px 16px;font-size:13px;color:#0f172a;word-break:break-word">${safeReferrer}</td>
                     </tr>
                   </table>
 
@@ -160,7 +196,7 @@ export async function POST(request: Request) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: fromEmail,
+      from: fromEmail.trim(),
       to: [toEmail],
       reply_to: email,
       subject,

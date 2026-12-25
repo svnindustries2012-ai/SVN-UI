@@ -13,6 +13,8 @@ import { siteConfig } from "@/data/site";
 
 interface FormState {
   name: string;
+  company: string;
+  location: string;
   email: string;
   phone: string;
   product: string;
@@ -26,6 +28,8 @@ export default function ContactForm({
 }) {
   const [form, setForm] = useState<FormState>({
     name: "",
+    company: "",
+    location: "",
     email: "",
     phone: "",
     product: defaultProduct,
@@ -60,6 +64,8 @@ export default function ContactForm({
     "",
     "I want to send an enquiry.",
     `Name: ${form.name || "-"}`,
+    `Company: ${form.company || "Not provided"}`,
+    `Location: ${form.location || "Not provided"}`,
     `Email: ${form.email || "-"}`,
     `Phone: ${form.phone || "-"}`,
     `Product: ${form.product || "Not specified"}`,
@@ -85,7 +91,11 @@ export default function ContactForm({
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          sourceUrl: typeof window !== "undefined" ? window.location.href : "",
+          referrer: typeof document !== "undefined" ? document.referrer : "",
+        }),
       });
 
       if (!response.ok) {
@@ -99,6 +109,8 @@ export default function ContactForm({
       setSubmitted(true);
       setForm({
         name: "",
+        company: "",
+        location: "",
         email: "",
         phone: "",
         product: defaultProduct,
@@ -152,15 +164,18 @@ export default function ContactForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-steel-700 mb-1.5">
+          <label htmlFor="name" className="block text-xs font-semibold uppercase tracking-wider text-steel-700 mb-1.5">
             Name <span className="text-accent-dark">*</span>
           </label>
           <input
             type="text"
+            id="name"
             name="name"
             value={form.name}
             onChange={handleChange}
             placeholder="Your full name"
+            autoComplete="name"
+            required
             className={inputCls}
           />
           {errors.name && (
@@ -168,15 +183,18 @@ export default function ContactForm({
           )}
         </div>
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-steel-700 mb-1.5">
+          <label htmlFor="email" className="block text-xs font-semibold uppercase tracking-wider text-steel-700 mb-1.5">
             Email <span className="text-accent-dark">*</span>
           </label>
           <input
             type="email"
+            id="email"
             name="email"
             value={form.email}
             onChange={handleChange}
             placeholder="you@company.com"
+            autoComplete="email"
+            required
             className={inputCls}
           />
           {errors.email && (
@@ -187,15 +205,33 @@ export default function ContactForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-steel-700 mb-1.5">
+          <label htmlFor="company" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-steel-700">
+            Company <span className="font-normal normal-case text-steel-500">(optional)</span>
+          </label>
+          <input id="company" type="text" name="company" value={form.company} onChange={handleChange} placeholder="Your company or textile unit" autoComplete="organization" className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="location" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-steel-700">
+            City / State <span className="font-normal normal-case text-steel-500">(optional)</span>
+          </label>
+          <input id="location" type="text" name="location" value={form.location} onChange={handleChange} placeholder="Where will the machine be installed?" autoComplete="address-level2" className={inputCls} />
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="phone" className="block text-xs font-semibold uppercase tracking-wider text-steel-700 mb-1.5">
             Phone <span className="text-accent-dark">*</span>
           </label>
           <input
             type="tel"
+            id="phone"
             name="phone"
             value={form.phone}
             onChange={handleChange}
             placeholder="+91 ..."
+            autoComplete="tel"
+            required
             className={inputCls}
           />
           {errors.phone && (
@@ -203,11 +239,12 @@ export default function ContactForm({
           )}
         </div>
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-steel-700 mb-1.5">
+          <label htmlFor="product" className="block text-xs font-semibold uppercase tracking-wider text-steel-700 mb-1.5">
             Product Interest
           </label>
           <select
             name="product"
+            id="product"
             value={form.product}
             onChange={handleChange}
             className={inputCls}
@@ -224,15 +261,17 @@ export default function ContactForm({
       </div>
 
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-steel-700 mb-1.5">
+        <label htmlFor="message" className="block text-xs font-semibold uppercase tracking-wider text-steel-700 mb-1.5">
           Message <span className="text-accent-dark">*</span>
         </label>
         <textarea
           name="message"
+          id="message"
           value={form.message}
           onChange={handleChange}
           rows={5}
           placeholder="Tell us about your requirement, fabric width, capacity, timeline..."
+            required
           className={`${inputCls} resize-none`}
         />
         {errors.message && (
